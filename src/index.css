@@ -1,12 +1,53 @@
 @import 'tailwindcss';
 
+@theme {
+  --color-canvas: #0b0d10;
+  --color-panel: #12151b;
+  --color-line: #1f242d;
+  --color-line-strong: #2e3643;
+  --color-ink: #e5e7eb;
+  --color-muted: #8b949e;
+  --color-subtle: #5c6573;
+  --color-accent: #2dd4bf;
+  --color-accent-strong: #14b8a6;
+  --color-danger: #f87171;
+  --color-danger-strong: #ef4444;
+  --font-sans: Inter, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, Consolas, monospace;
+}
+
 :root {
   color-scheme: dark;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
-  background-color: #0b0d10;
-  color: #e5e7eb;
+  overflow: hidden;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  user-select: none;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-line bg-panel px-2.5 py-1 text-xs text-ink transition-colors duration-100 hover:border-line-strong focus-visible:outline-1 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-line;
+  }
+  .btn-primary {
+    @apply border-accent-strong/50 text-accent hover:border-accent;
+  }
+  .btn-danger {
+    @apply border-danger-strong/50 text-danger hover:border-danger;
+  }
+  .field {
+    @apply w-full rounded-md border border-line bg-canvas px-2.5 py-1.5 text-xs text-ink outline-none placeholder:text-subtle focus:border-accent-strong;
+  }
+  .badge {
+    @apply inline-flex shrink-0 items-center gap-1 rounded border border-line px-1.5 text-[10px] leading-4 text-muted;
+  }
 }
