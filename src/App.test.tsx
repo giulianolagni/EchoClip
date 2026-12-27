@@ -327,7 +327,10 @@ describe('Spotlight', () => {
     press('Delete');
     await waitFor(() => expect(api.deleteItem).toHaveBeenCalledWith('alpha'));
     search().setSelectionRange(0, 0);
-    press('Backspace', { ctrlKey: true });
+    // Ctrl+Backspace is the text field's delete-word: never taken over.
+    expect(press('Backspace', { ctrlKey: true })).toBe(true);
+    expect(api.deleteItem).toHaveBeenCalledTimes(1);
+    press('Delete', { ctrlKey: true });
     await waitFor(() => expect(api.deleteItem).toHaveBeenCalledTimes(2));
   });
 

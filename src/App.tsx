@@ -224,7 +224,8 @@ export default function App() {
   };
 
   const wantsDelete = (event: KeyboardEvent): boolean => {
-    if (event.ctrlKey) return event.key === 'Delete' || event.key === 'Backspace';
+    // Ctrl+Backspace stays the text field's delete-word and never deletes a clip.
+    if (event.ctrlKey) return event.key === 'Delete';
     if (event.key !== 'Delete') return false;
     if (event.shiftKey) return true;
     const input = inputRef.current;
