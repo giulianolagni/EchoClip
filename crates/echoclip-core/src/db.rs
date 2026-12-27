@@ -274,7 +274,7 @@ pub fn build_fts_query(raw: &str) -> Option<String> {
     (!terms.is_empty()).then(|| terms.join(" "))
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
@@ -520,8 +520,8 @@ impl Database {
     }
 
     /// Inserts an item, or refreshes the existing one with the same content
-    /// hash (or, for images, a near-identical perceptual hash). When
-    /// deduplicated, the incoming image file is removed.
+    /// hash (or, for images, a near-identical perceptual hash and the same OCR
+    /// text). When deduplicated, the incoming image file is removed.
     pub fn insert_item(&self, new_item: NewItem) -> Result<InsertOutcome, DbError> {
         let created_at = new_item.created_at.unwrap_or_else(now_ms);
         let mut conn = self.lock();
@@ -536,12 +536,15 @@ impl Database {
             .optional()?;
         if existing.is_none() && new_item.kind == ItemKind::Image {
             if let Some(phash) = new_item.perceptual_hash {
+                // Screenshots of different text in the same window look alike
+                // to a perceptual hash, so their text must match too.
                 let mut stmt = tx.prepare(
                     "SELECT id, perceptual_hash FROM items \
                      WHERE kind = 'image' AND perceptual_hash IS NOT NULL \
+                       AND ocr_text IS ?1 \
                      ORDER BY created_at DESC",
                 )?;
-                let mut rows = stmt.query([])?;
+                let mut rows = stmt.query([&new_item.ocr_text])?;
                 while let Some(row) = rows.next()? {
                     let other = row.get::<_, i64>(1)? as u64;
                     if hamming_distance_u64(other, phash) <= MAX_IMAGE_HAMMING {
@@ -961,6 +964,31 @@ mod tests {
         assert!(first_path.exists() && far_path.exists());
         assert!(!near_path.exists());
         assert_eq!(get(&db, &id).expect("item").perceptual_hash, Some(high));
+    }
+
+    #[test]
+    fn look_alike_images_with_different_text_are_kept() {
+        let dir = TempDir::new().expect("tempdir");
+        let db = db();
+        let capture = |name: &str, text: Option<&str>| {
+            let (item, path) = image_item(&dir, name, 7);
+            let item = NewItem {
+                ocr_text: text.map(str::to_owned),
+                ..item
+            };
+            (db.insert_item(item).expect("insert"), path)
+        };
+        let (first, first_path) = capture("a.png", Some("total: 1.5"));
+        let (second, second_path) = capture("b.png", Some("total: 15"));
+        let (textless, _) = capture("c.png", None);
+        assert!(!second.deduplicated && !textless.deduplicated);
+        assert!(first_path.exists() && second_path.exists());
+        assert_eq!(ids(&search(&db, "15", None)), [second.id.as_str()]);
+
+        // The older match is found past the newer, different ones.
+        let (repeat, repeat_path) = capture("d.png", Some("total: 1.5"));
+        assert_eq!((repeat.id, repeat.deduplicated), (first.id, true));
+        assert!(!repeat_path.exists());
     }
 
     #[test]

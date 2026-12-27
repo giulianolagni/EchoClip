@@ -322,7 +322,7 @@ fn detect_secret(text: &str, config: &FirewallConfig) -> Option<BlockReason> {
 }
 
 /// Lowercases and removes Portuguese diacritics, composed or decomposed.
-fn fold(s: &str) -> String {
+pub(crate) fn fold(s: &str) -> String {
     s.chars()
         .flat_map(char::to_lowercase)
         .filter(|c| !('\u{0300}'..='\u{036f}').contains(c))
