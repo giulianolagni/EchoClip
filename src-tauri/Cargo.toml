@@ -1,0 +1,17 @@
+[package]
+name = "echoclip"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "echoclip_lib"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+echoclip-core = { path = "../crates/echoclip-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
