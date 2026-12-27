@@ -16,13 +16,25 @@
         "title": "EchoClip",
         "width": 920,
         "height": 600,
+        "minWidth": 720,
+        "minHeight": 460,
         "center": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": true,
+        "shadow": true,
+        "visible": true,
         "theme": "Dark",
         "backgroundColor": "#0B0D10"
       }
     ],
     "security": {
-      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["$LOCALDATA/EchoClip/images/**", "$LOCALDATA/echoclip/images/**"]
+      },
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost https://asset.localhost data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
   "bundle": {
