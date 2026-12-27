@@ -2,6 +2,8 @@
 
 **Remember what you copied, not everything you saw.**
 
+[![CI](https://github.com/giulianolagni/EchoClip/actions/workflows/ci.yml/badge.svg)](https://github.com/giulianolagni/EchoClip/actions/workflows/ci.yml)
+[![Releases](https://img.shields.io/badge/Download-Releases-blue.svg)](https://github.com/giulianolagni/EchoClip/releases)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![Platform: Windows | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-lightgrey.svg)
 ![Stack: Tauri v2 · Rust · React](https://img.shields.io/badge/Stack-Tauri%20v2%20%C2%B7%20Rust%20%C2%B7%20React-orange.svg)
