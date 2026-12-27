@@ -8,6 +8,7 @@
 ![Platform: Windows | Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-lightgrey.svg)
 ![Stack: Tauri v2 · Rust · React](https://img.shields.io/badge/Stack-Tauri%20v2%20%C2%B7%20Rust%20%C2%B7%20React-orange.svg)
 ![Version: 0.1.0](https://img.shields.io/badge/Version-0.1.0-green.svg)
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/giulianochiochetta)
 
 EchoClip is an intent-driven, local semantic memory for your desktop: a lightweight, private alternative to continuous screen recorders. It **never records your screen continuously**. It captures only what you deliberately put on the clipboard and new screenshots, makes it searchable from a Spotlight-style window, and exposes it to AI coding agents through a local [MCP](https://modelcontextprotocol.io) server.
 
