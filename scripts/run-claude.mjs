@@ -272,7 +272,7 @@ async function main() {
 
   while (true) {
     attempt += 1;
-    const args = ['-p', '--dangerously-skip-permissions', '--output-format', 'json', '--effort', effort];
+    const args = ['-p', '--permission-mode', 'auto', '--output-format', 'json', '--effort', effort];
     if (activeSessionId) {
       args.push('--resume', activeSessionId);
     }
