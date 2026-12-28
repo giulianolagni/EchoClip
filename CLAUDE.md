@@ -21,9 +21,17 @@ Local semantic memory for the clipboard and screenshots: Tauri v2 desktop app (R
 - `npm run tauri dev` captures the real clipboard. Point `ECHOCLIP_DATA_DIR` at a temporary directory first; `ECHOCLIP_DB_PATH` alone still leaves images in the real one.
 - WinRT OCR, clipboard exclusion formats and active-window detection are behind `cfg(windows)`. A green Linux run says nothing about them: rely on a Windows machine or the `windows-latest` CI jobs, and don't try to build them on Linux.
 
-## Git
+## Git & Commits
 
-Commit freely on feature branches, never on `main`, using Conventional Commits. Only the maintainer pushes and merges to `main`: the repository is public and nobody else reviews it.
+- Write commit messages, PR titles and descriptions, and documentation in English, using Conventional Commits (`feat:`, `fix:`, `chore:`, `ci:`, `docs:`, `refactor:`, `test:`).
+- This applies going forward: never rewrite existing history to translate old commits.
+- Never add `Co-Authored-By` trailers or AI tool footers.
+- Never commit or push directly to `main`. Changes reach it only through a PR with green CI: the repository is public and nobody else reviews it.
+
+## Autonomous delivery
+
+- Complete tasks end-to-end on a feature branch: run the local checks, commit, push, open a PR (`gh pr create`), wait for CI (`gh pr checks --watch`), merge once it is green (`gh pr merge --merge --delete-branch`), then sync local `main` (`git switch main && git pull origin main`).
+- Don't stop and hand the user a list of `!` shell commands for routine git, PR, merge or release steps that `.claude/settings.json` allows. Stop and ask only when CI still fails after fix attempts, a destructive operation is genuinely needed, or an explicit safety rule blocks the action.
 
 ## Done means
 
