@@ -19,11 +19,11 @@ Local semantic memory for the clipboard and screenshots: Tauri v2 desktop app (R
 
 - `echoclip --mcp` without `--db` or `--data-dir` normally opens the user's real database, and its `purge_recent` tool is irreversible. Pass a temporary `--db` when testing.
 - `npm run tauri dev` captures the real clipboard. Point `ECHOCLIP_DATA_DIR` at a temporary directory first; `ECHOCLIP_DB_PATH` alone still leaves images in the real one.
-- WinRT OCR, clipboard exclusion formats and active-window detection are behind `cfg(windows)`. A green Linux or cloud run says nothing about them: rely on a Windows machine or the `windows-latest` CI jobs, and don't try to build them on Linux.
+- WinRT OCR, clipboard exclusion formats and active-window detection are behind `cfg(windows)`. A green Linux run says nothing about them: rely on a Windows machine or the `windows-latest` CI jobs, and don't try to build them on Linux.
 
 ## Git
 
-Commit freely on feature branches, using Conventional Commits. Pushing and merging to `main` are done by the maintainer, because the repository is public and nobody else reviews it.
+Commit freely on feature branches, never on `main`, using Conventional Commits. Only the maintainer pushes and merges to `main`: the repository is public and nobody else reviews it.
 
 ## Done means
 

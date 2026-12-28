@@ -25,6 +25,7 @@ src-tauri/gen/schemas/
 
 # Agent runtime state
 .agent/
+.claude/settings.local.json
 
 # Logs & temporary files
 *.log
