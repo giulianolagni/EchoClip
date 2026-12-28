@@ -1,78 +1,47 @@
-# CLAUDE.md — EchoClip Engineering Guide
+# EchoClip
 
-EchoClip is an open-source, intent-driven local semantic memory desktop app for Windows and Linux built with **Tauri v2** (Rust backend + React/TypeScript/Tailwind CSS frontend). It captures clipboard events and screenshots (never continuous screen recording), filters secrets in memory via a Privacy Firewall, extracts text with local OCR, indexes everything in a single SQLite WAL database (`FTS5` + normalized `Vec<f32>` embeddings fused with Reciprocal Rank Fusion), and exposes a local embedded **MCP (Model Context Protocol)** server.
+Local semantic memory for the clipboard and screenshots: Tauri v2 desktop app (Rust + React/TypeScript) with an embedded MCP server. It handles whatever users copy, including passwords, so a privacy mistake is worse than a missing feature.
 
-## Repository Architecture
+## Privacy Firewall
 
-Cargo workspace at repository root (`Cargo.toml`):
+- Captured text, app names and window titles pass through `PrivacyFirewall` in memory before embedding or any disk/SQLite write. A secret that is written stays on disk, searchable and readable by MCP clients, until someone notices and purges it.
+- For images, check app name and window title before loading the image or running OCR, and check the OCR text before writing anything. If OCR fails, drop the image: its content could not be checked.
+- Don't log, print, return or store the content of a blocked secret, including in error messages. Record only the `BlockReason` and the in-memory counter; logs outlive the block.
 
-- `crates/echoclip-core/` — Pure Rust core library (no Tauri/UI dependency; shared by desktop app, `--mcp` CLI mode, and benchmarks):
-  - `src/lib.rs` — Public re-exports and shared types
-  - `src/privacy.rs` — In-memory Privacy Firewall (regex secret detectors, Luhn credit card check, Shannon entropy detector, process/window blocklist, atomic session block counter)
-  - `src/db.rs` — Single-file SQLite WAL database (`rusqlite` bundled), versioned migrations (`PRAGMA user_version`), `items`, `items_fts` (`FTS5` with `unicode61 remove_diacritics 2`), `settings`, deduplication, `hybrid_search` (BM25 + cosine dot product fused via RRF `1/(60+rank)`), `purge_last_minutes`, `cleanup_expired`
-  - `src/embeddings.rs` — Pluggable `EmbeddingProvider` trait, `OllamaProvider`, `LocalNgramProvider` (offline deterministic 384-dim embedder hashing words and character 3/4-grams; measures shared spelling, not meaning), and `EmbeddingWorker` (background thread fed by a queue)
-  - `src/ocr.rs` — Local OCR (`Windows.Media.Ocr` via WinRT on Windows, `tesseract` CLI on Linux), 64-bit `dHash`, compressed image storage
-  - `src/capture.rs` — Cross-platform clipboard listener (`arboard` + Windows exclusion formats + active window detection), `notify` screenshot folder watcher, item classifier (`link` | `code` | `text` | `image`), pause & anti-loop guard
-  - `src/mcp.rs` — Embedded JSON-RPC 2.0 MCP server (stdio for `--mcp`, optional localhost HTTP on `127.0.0.1:47821`); tools: `search_memory`, `get_recent_items`, `get_item_by_id`, `memory_stats`, `purge_recent`
-  - `src/paths.rs` — Data directory and database path resolution shared by the app and `--mcp` (`--db`, `--data-dir`, `ECHOCLIP_DB_PATH`, `ECHOCLIP_DATA_DIR`)
-  - `tests/qa_benchmark.rs` — Search benchmark and adversarial privacy tests
-- `src-tauri/` — Tauri v2 desktop binary (`echoclip`):
-  - `src/main.rs` — Checks `--mcp` BEFORE Tauri GUI initialization to run stdio MCP with zero stdout pollution
-  - `src/lib.rs` — App setup, IPC command registration, hourly maintenance thread, shutdown
-  - `src/commands.rs` — Typed IPC commands
-  - `src/settings.rs` — App settings and supported shortcuts
-  - `src/shortcut.rs` — Global shortcut registration with fallback (`Alt+Space` / `Ctrl+Shift+V`)
-  - `src/state.rs` — `AppState`, background services and reindexing
-  - `src/tray.rs` — System tray
-  - `src/window.rs` — Spotlight floating window and frontend events
-  - `tests/mcp_e2e.rs` — End-to-end MCP test
-  - `tauri.conf.json`, `capabilities/default.json`, `icons/`
-- `src/` — Minimalist dark-mode React + TypeScript + Tailwind CSS frontend (Spotlight search, split list + inspector, OCR view, Settings drawer), tested with Vitest + `@testing-library/react`.
-- `scripts/run-claude.mjs` — Headless Claude Code runner used by the orchestrator (retries after usage limits; state in the git-ignored `.agent/`).
-- `.github/workflows/ci.yml` — CI: core tests and Tauri clippy/tests on Windows and Linux; frontend typecheck, tests and build on Linux.
+## Design decisions
 
-## Hard Engineering Rules
+- `crates/echoclip-core` has no Tauri or UI dependency, because the app, `--mcp` mode and the benchmarks share it.
+- `src-tauri/src/main.rs` handles `--mcp` before Tauri starts. In that mode stdout carries only JSON-RPC, since any other byte breaks the client; diagnostics go to stderr.
+- Storage is one SQLite file through bundled `rusqlite`, with vectors scored in Rust. Native vector extensions would add a DLL/.so to ship per platform.
+- `EmbeddingProvider` stays pluggable, and `LocalNgramProvider` keeps search working offline with no native dependency. It measures shared spelling, not meaning.
 
-1. **Zero shortcuts:** Never leave `todo!()`, `unimplemented!()`, fake mocks replacing real behavior, or commented-out tests.
-2. **Zero compiler/linter warnings:** All Rust code must pass `cargo clippy --workspace --all-targets -- -D warnings`. All TypeScript must pass `npm run typecheck`.
-3. **Privacy Firewall invariants:**
-   - Every captured text, app name, and window title MUST pass through `PrivacyFirewall` in memory **before** embedding generation or any disk/SQLite write.
-   - For images, app name and window title MUST be checked **before** the image is loaded or OCR runs, and the OCR text **before** anything is written. If OCR fails with an error, drop the image.
-   - **NEVER** log, print, return, or store the raw content of a blocked secret. Only record `BlockReason` and increment the in-memory `AtomicU64` counter.
-4. **Single-file SQLite:** Use `rusqlite` with `bundled` feature and WAL mode. No external `.dll`/`.so` vector extensions. Embeddings are L2-normalized `f32` slices stored as little-endian `BLOB`s and scored via dot product in Rust.
-5. **MCP stdout cleanliness:** In `--mcp` mode, `stdout` is strictly for JSON-RPC 2.0 messages. All diagnostic logs must go to `stderr`.
-6. **Embeddings portability:** `EmbeddingProvider` is pluggable (supports Ollama HTTP, local offline `LocalNgramProvider`, and future ONNX/fastembed backends without changing storage or search). `LocalNgramProvider` guarantees zero-DLL offline reliability on Windows MSVC.
-7. **Testing:** Every new module/feature must include meaningful automated tests. Do not run `git commit`; the orchestrator (`agy`) audits `git diff`, runs all checks, and commits.
+## Working safely
 
-## Rust & TypeScript Conventions
+- `echoclip --mcp` without `--db` or `--data-dir` normally opens the user's real database, and its `purge_recent` tool is irreversible. Pass a temporary `--db` when testing.
+- `npm run tauri dev` captures the real clipboard. Point `ECHOCLIP_DATA_DIR` at a temporary directory first; `ECHOCLIP_DB_PATH` alone still leaves images in the real one.
+- WinRT OCR, clipboard exclusion formats and active-window detection are behind `cfg(windows)`. A green Linux or cloud run says nothing about them: rely on a Windows machine or the `windows-latest` CI jobs, and don't try to build them on Linux.
 
-- Rust edition 2021, idiomatic error handling (`thiserror` — no `.unwrap()` in production code paths; `.expect()` only with invariant justification).
-- Keep pure domain logic inside `crates/echoclip-core` with minimal coupling to Tauri.
-- TypeScript strict mode (`strict: true`, `noUnusedLocals`, `noUnusedParameters`).
-- Frontend styling: dark mode (`#0B0D10` / `#12151B`), crisp `1px` borders, sans + monospace fonts, minimal visual clutter, 100% keyboard operable.
-- Conventional Commits: `chore:`, `feat(scope):`, `fix(scope):`, `test(scope):`, `docs:`, `refactor(scope):`.
+## Git
 
-## Exact Commands
+Commit freely on feature branches, using Conventional Commits. Pushing and merging to `main` are done by the maintainer, because the repository is public and nobody else reviews it.
 
-```powershell
-# Frontend dependencies & checks
-npm install
+## Done means
+
+- The behavior works, with tests that would fail without the change. No stubs (`todo!()`, `unimplemented!()`), mocks standing in for real behavior, or disabled tests: they make unfinished work look finished.
+- Production Rust returns errors (`thiserror`) instead of calling `.unwrap()`, since a panic stops capture silently. `.expect()` is fine when it states the invariant.
+- The checks below pass. If some could not run, such as Windows code on Linux, say which.
+
+```sh
+npm ci
 npm run typecheck
 npm test
-npm run build
-
-# Rust workspace checks
-cargo check --workspace
-cargo test --workspace
+npm run build    # before the Rust checks: Tauri embeds dist/
 cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
 
-# Search benchmark (release)
+The search benchmark enforces a latency limit, so run it alone:
+
+```sh
 cargo test -p echoclip-core --test qa_benchmark --release -- --nocapture
-
-# Desktop dev / release build
-npm run tauri dev
-npm run tauri build
-
-# Run embedded MCP server over stdio
-.\target\release\echoclip.exe --mcp
 ```
