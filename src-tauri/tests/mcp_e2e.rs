@@ -84,6 +84,7 @@ fn run_server(db_path: &Path, messages: &[Value]) -> Run {
         .arg("--mcp")
         .arg("--db")
         .arg(db_path)
+        .env("ECHOCLIP_MCP_ALLOW_PURGE", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
