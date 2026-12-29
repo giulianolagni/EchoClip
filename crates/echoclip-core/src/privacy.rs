@@ -120,6 +120,30 @@ static UUID: LazyLock<Regex> = LazyLock::new(|| {
 static URL: LazyLock<Regex> =
     LazyLock::new(|| pattern(r#"(?i)\b(?:(?:https?|ftp|file)://|mailto:)[^\s"'<>`]*"#));
 
+/// A password in the userinfo of a URL of any scheme.
+static URL_PASSWORD: LazyLock<Regex> =
+    LazyLock::new(|| pattern(r"(?i)\b[a-z][a-z0-9+.-]*://[^/\s?#:@]*:[^/\s?#@]+@"));
+
+/// A non-empty query or fragment parameter that carries a credential.
+static SENSITIVE_URL_PARAM: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(
+        r"(?i)[?&#;](?:access_token|token|api_key|apikey|key|secret|password|pwd|auth|sig|signature|session|code|client_secret)=[^&#;\s]+",
+    )
+});
+
+/// A long hex value or UUID shortly after a label that names a secret.
+static LABELLED_HEX_SECRET: LazyLock<Regex> = LazyLock::new(|| {
+    pattern(
+        r"(?i)(?:key|token|secret|auth|authorization|api|password|bearer|session(?:id)?|sig|signature)s?(?:[^a-z0-9]|[^a-z0-9].{0,40}?[^a-z0-9])(?:[0-9a-f]{32,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[^a-z0-9]|$)",
+    )
+});
+
+/// Hex long enough to be a 256-bit key even without a label.
+static LONG_HEX: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b[0-9a-fA-F]{64,}\b"));
+
+/// Separates random hex from padding such as a run of zeros.
+const MIN_HEX_ENTROPY: f64 = 3.0;
+
 /// Abbreviated hashes, as in asset filenames. Longer hex keys are still scanned.
 static SHORT_HASH: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b[0-9a-fA-F]{7,20}\b"));
 
@@ -313,6 +337,21 @@ fn contains_high_entropy_secret(text: &str, config: &FirewallConfig) -> bool {
 fn detect_secret(text: &str, config: &FirewallConfig) -> Option<BlockReason> {
     if let Some((reason, _)) = SECRET_PATTERNS.iter().find(|(_, re)| re.is_match(text)) {
         return Some(reason.clone());
+    }
+    // Checked on the raw text: the entropy scan masks URLs and UUIDs.
+    if URL_PASSWORD.is_match(text) {
+        return Some(BlockReason::ConnectionStringWithPassword);
+    }
+    if URL
+        .find_iter(text)
+        .any(|url| SENSITIVE_URL_PARAM.is_match(url.as_str()))
+        || LABELLED_HEX_SECRET.is_match(text)
+        || (config.entropy_enabled
+            && LONG_HEX
+                .find_iter(text)
+                .any(|hex| shannon_entropy(hex.as_str()) >= MIN_HEX_ENTROPY))
+    {
+        return Some(BlockReason::HighEntropySecret);
     }
     if contains_credit_card(&UUID.replace_all(text, " ")) {
         return Some(BlockReason::CreditCard);
